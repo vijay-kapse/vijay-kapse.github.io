@@ -1,0 +1,10 @@
+---
+// One dot per item. The first `hot` dots are highlighted.
+const { title, total, hot, label, rest, note } = Astro.props;
+---
+<figure class="chart">
+  <figcaption>{title}</figcaption>
+  <div class="dots" role="img" aria-label={`${hot} of ${total}: ${label}`}>{Array.from({ length: total }, (_, i) => <i class={i < hot ? 'hot' : ''}></i>)}</div>
+  <p class="legend">{hot > 0 && <span><i class="hot"></i>{hot} {label}</span>}<span><i class="rest"></i>{total - hot} {rest}</span></p>
+  {note && <p class="note">{note}</p>}
+</figure>

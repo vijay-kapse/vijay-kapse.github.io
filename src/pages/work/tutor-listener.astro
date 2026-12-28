@@ -1,0 +1,33 @@
+---
+import Project from '../../layouts/Project.astro';
+---
+<Project title="Tutor Listener" lead="Decides when an AI language tutor should slow down, from how the learner sounds."
+  links={[['Write-up', '/writing/what-a-transcript-misses/'], ['GitHub', 'https://github.com/vijay-kapse/tutor-listener']]}
+  facts={[['Built as', 'A take-home project'], ['Stack', 'Python, an audio model API'], ['Data', 'speechocean762, 1,090 held-out clips from 61 speakers']]}
+  next={['ONNX Runtime and MLX', '/work/open-source/']}>
+  <p>A sentence said easily and the same sentence forced out one word at a time give the same transcript. An LLM tutor that only reads text can’t tell them apart. I built this as a take-home project.</p>
+  <h2>How it works</h2>
+  <p>After each learner turn, it asks an audio model six questions about the audio, such as whether the speaker sounds hesitant. Three of the answers are averaged into one score. Above a threshold, the tutor slows down or offers a hint.</p>
+  <h2>Evaluation</h2>
+  <ul>
+    <li>Data is speechocean762, a public set of English learners scored by five experts.</li>
+    <li>The threshold was set on development speakers and frozen before scoring held-out speakers.</li>
+    <li>I also labeled 60 clips by ear before seeing any model output for them.</li>
+  </ul>
+  <h2>What the words miss</h2>
+  <p>In the held-out set, 662 clips had a transcript that matched the sentence word for word. The experts said 155 of those speakers needed help. A tutor that only reads the words has nothing to go on.</p>
+  <h2>Results</h2>
+  <p>On 1,090 held-out clips from 61 speakers, this is how well each method ranks the learners who need the tutor to slow down. 1.0 is perfect and 0.5 is a coin flip.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Method</th><th>AUC</th></tr></thead>
+    <tbody>
+      <tr><td>Tutor Listener</td><td>0.953</td></tr>
+      <tr><td>Azure pronunciation scorer</td><td>0.951</td></tr>
+      <tr><td>Pauses and speaking rate</td><td>0.923</td></tr>
+      <tr><td>LLM reading the transcript with word timings</td><td>0.870</td></tr>
+    </tbody>
+  </table></div>
+  <p>It clearly beats the LLM. It’s only slightly better than pauses and speaking rate, and it ties Azure’s dedicated scorer.</p>
+  <h2>Limitations</h2>
+  <p>The learners are reading aloud, not talking, and every speaker’s first language is Mandarin.</p>
+</Project>

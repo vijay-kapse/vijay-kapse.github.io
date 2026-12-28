@@ -1,0 +1,28 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Posts from '../../components/Posts.astro';
+import { getPosts, showDate } from '../../lib/posts';
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  if (!posts.length) return []; // no Writing page until there is something to read
+  return [{ params: { slug: undefined }, props: { posts } }, ...posts.map((p) => ({ params: { slug: p.entry.id }, props: { post: p } }))];
+}
+const { posts, post } = Astro.props as any;
+const Content = post ? (await render(post.entry)).Content : null;
+---
+{post ? (
+  <Base title={post.entry.data.title} description={post.entry.data.summary} published={post.draft ? undefined : post.entry.data.date}>
+    <article class="page">
+      <header class="head"><h1>{post.entry.data.title}</h1>
+        <p class="lead">{post.entry.data.summary}</p>
+        <p style="margin-top:14px">{post.draft ? <span class="draft" style="margin:0">Draft, only on your Mac</span> : <time datetime={post.entry.data.date.toISOString().slice(0, 10)}>{showDate(post.entry.data.date)}</time>}</p>
+      </header>
+      <div class="prose"><Content /></div>
+    </article>
+  </Base>
+) : (
+  <Base title="Writing" description="Write-ups by Vijay Kapse on what he built, how he tested it, and what went wrong.">
+    <div class="page"><header class="head"><h1>Writing</h1></header><Posts posts={posts} level="h2" /></div>
+  </Base>
+)}

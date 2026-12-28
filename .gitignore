@@ -1,0 +1,6 @@
+node_modules
+dist
+.astro
+.DS_Store
+# unfinished posts stay on this Mac; the repo is public
+src/content/drafts

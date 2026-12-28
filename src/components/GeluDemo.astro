@@ -1,0 +1,36 @@
+<div class="lab">
+  <div class="out"><div class="was">Before<b id="gOld">infinity</b></div><div class="now">After my fix<b id="gNew">40,000</b></div></div>
+  <div class="plot" aria-hidden="true">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+      <path d="M0 100L100 0" fill="none" stroke="var(--good)" stroke-width="3" vector-effect="non-scaling-stroke"></path>
+      <path d="M0 100L50 50V-4" fill="none" stroke="var(--brick)" stroke-width="3" stroke-dasharray="7 5" vector-effect="non-scaling-stroke"></path>
+    </svg>
+    <span class="was" style="right:calc(50% + 10px);top:0">Before: jumps<br />to infinity</span>
+    <span class="now" style="right:0;bottom:22%">After: stays<br />correct</span>
+    <i class="dot" id="gDot"></i>
+  </div>
+  <label>Drag to change the input: <output id="gxOut" for="gx">40,000</output><input id="gx" type="range" min="0" max="65504" step="32" value="40000" /></label>
+</div>
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  // Round to the nearest 16-bit float, ties to even, like the hardware does.
+  const f16 = (x: number) => {
+    if (!Number.isFinite(x) || x === 0) return x;
+    const e = Math.max(Math.floor(Math.log2(Math.abs(x))), -14), u = 2 ** (e - 10), q = x / u, f = Math.floor(q), d = q - f;
+    const y = (d > 0.5 || (d === 0.5 && f % 2) ? f + 1 : f) * u;
+    return Math.abs(y) > 65504 ? Math.sign(y) * Infinity : y;
+  };
+  // t stands in for the tanh or erf term. The slider moves in steps of 32, where both are 1 (or 0 at 0).
+  const t = (x: number) => f16(Math.tanh(x));
+  const before = (x: number) => f16(0.5 * f16(x * f16(1 + t(x))));
+  const after = (x: number) => f16(x * f16(0.5 * f16(1 + t(x))));
+  const show = (n: number) => (n === Infinity ? 'infinity' : Math.round(n).toLocaleString('en-US'));
+  const gx = $('gx') as HTMLInputElement;
+  const draw = () => {
+    const x = f16(+gx.value), b = after(x);
+    $('gxOut').textContent = x.toLocaleString('en-US');
+    $('gOld').textContent = show(before(x)); $('gNew').textContent = show(b);
+    $('gDot').style.left = (x / 65504) * 100 + '%'; $('gDot').style.bottom = (b / 65504) * 100 + '%';
+  };
+  gx.addEventListener('input', draw); draw();
+</script>

@@ -1,0 +1,41 @@
+---
+import Gelu from './GeluDemo.astro';
+const wave = [14,30,44,26,38,18,'g','g','g','g','g','g',22,34,16,'g','g','g','g','g',28,46,32,20,'g','g','g','g',12,24,36,18];
+const speed = [['fp32', 21.5], ['int4', 18.4], ['int8', 10.2]] as [string, number][];
+---
+<div class="feature">
+  <div>
+    <h3><a href="/work/open-source/">ONNX Runtime and MLX</a></h3>
+    <p>I have four merged pull requests in Microsoft’s ONNX Runtime and Apple’s MLX. This one fixes GELU in 16-bit floats on ARM chips, where 1,024 valid inputs came back as infinity.</p>
+    <p>Drag the slider past 32,768 to see where the old code breaks.</p>
+    <p><a href="/work/open-source/">See all the fixes</a></p>
+  </div>
+  <Gelu />
+</div>
+<ul class="trio">
+  <li>
+    <div class="fig bars" aria-hidden="true">
+      {speed.map(([name, v]) => <><span>{name}</span><i class={name === 'int8' ? 'hot' : ''} style={`width:${v / 21.5 * 100}%`}></i><span>{v}</span></>)}
+      <p>Tokens per second, Qwen2.5 0.5B</p>
+    </div>
+    <h3><a href="/work/quantcost/">quantcost</a></h3>
+    <p>A Python tool that measures what quantizing a model costs on your own hardware. On my M4, int8 ran at half the speed of fp32.</p>
+  </li>
+  <li>
+    <div class="fig" aria-hidden="true">
+      <div class="turn">{wave.map((h) => h === 'g' ? <i class="gap"></i> : <i style={`height:${h * 1.6}px`}></i>)}</div>
+      <p>"I would like… a glass… of water"</p>
+    </div>
+    <h3><a href="/work/tutor-listener/">Tutor Listener</a></h3>
+    <p>Decides when an AI language tutor should slow down, from how the learner sounds. Tested on 1,090 clips it had never heard, scored by five experts.</p>
+  </li>
+  <li>
+    <div class="fig missing" aria-hidden="true">
+      <p>You changed logger.go. Did you forget:</p>
+      <div><code>logger_test.go</code><b>82%</b></div>
+      <div><code>docs/doc.md</code><b>43%</b></div>
+    </div>
+    <h3><a href="https://github.com/vijay-kapse/forgot">forgot</a></h3>
+    <p>Warns you before a commit when a file is probably missing, using only the git history. When it warns, it’s right 70% of the time. The best simple rule gets 42%. <a href="/writing/forgot-files/">Write-up</a></p>
+  </li>
+</ul>

@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import Projects from '../components/Projects.astro';
+import Posts from '../components/Posts.astro';
+import { getPosts } from '../lib/posts';
+const posts = await getPosts();
+---
+<Base night person>
+  <div class="hero">
+    <div class="hero-text">
+      <h1>Hi, I’m Vijay Kapse</h1>
+      <p>I’m an AI engineer in New York. I work on LLMs and machine learning systems, and I contribute to <a href="/work/open-source/">ONNX Runtime and MLX</a>.</p>
+      <p>Before this I helped take a heart CT model to production at <a href="/about/#experience">Manipal Hospitals</a> and led a fraud modelling team at <a href="/about/#experience">Subex</a>.</p>
+      <p>I’m looking for a role in AI or ML engineering. <a href="mailto:vijayskofficial@gmail.com">Email</a>, <a href="https://github.com/vijay-kapse">GitHub</a>, <a href="https://www.linkedin.com/in/vijay-kapse/">LinkedIn</a></p>
+    </div>
+    <div class="scene">
+      <video poster="/img/ledge.jpg" autoplay muted loop playsinline aria-label="Drawing of a person with headphones working on a laptop on a ledge above Manhattan at night">
+        <source src="/img/ledge.mp4" type="video/mp4" />
+      </video>
+    </div>
+  </div>
+  <div class="wrap">
+    <section id="work"><h2>Projects</h2><Projects /></section>
+    {posts.length > 0 && <section><h2>Writing</h2><Posts posts={posts.slice(0, 5)} /><p class="more"><a href="/writing/">All {posts.length} posts</a></p></section>}
+  </div>
+</Base>
+<script>
+  const v = document.querySelector<HTMLVideoElement>('.scene video');
+  if (v && matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); v.pause(); }
+</script>

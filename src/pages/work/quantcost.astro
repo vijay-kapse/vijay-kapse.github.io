@@ -1,0 +1,25 @@
+---
+import Project from '../../layouts/Project.astro';
+---
+<Project title="quantcost" lead="A Python tool that measures what quantization costs on your own hardware: speed, size, memory and perplexity."
+  links={[['Write-up', '/writing/int8-slower/'], ['GitHub', 'https://github.com/vijay-kapse/quantcost'], ['PyPI', 'https://pypi.org/project/quantcost/'], ['Leaderboard', 'https://edgellm.vercel.app']]}
+  facts={[['Role', 'Author'], ['Install', 'pip install quantcost'], ['Depends on', 'ONNX Runtime, NumPy and a tokenizer'], ['Tested on', 'Apple M4, 4 performance and 6 efficiency cores']]}
+  next={['Tutor Listener', '/work/tutor-listener/']}>
+  <pre><code>pip install quantcost
+quantcost run</code></pre>
+  <p>It downloads fp32, int8 and int4 ONNX models from Hugging Face and benchmarks them on your CPU in two to three minutes. No PyTorch, no GPU.</p>
+  <h2>Results on an Apple M4</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Qwen2.5 0.5B</th><th>Size</th><th>Tokens/s</th><th>Perplexity</th></tr></thead>
+    <tbody>
+      <tr><td>fp32</td><td>1,901 MB</td><td>21.5</td><td>19.26</td></tr>
+      <tr><td>int8</td><td>488 MB</td><td>10.2</td><td>21.19</td></tr>
+      <tr><td>int4</td><td>750 MB</td><td>18.4</td><td>22.28</td></tr>
+    </tbody>
+  </table></div>
+  <p>Quantized models were smaller, but inference was slower. int8 decoded at 0.47x the speed of fp32, and SmolLM2 135M gave the same ratio.</p>
+  <h2>Why int8 is slower here</h2>
+  <p>ONNX Runtime unpacks int8 weights inside each matmul. With one token per step, there’s nothing to spread that cost over. On a 512-token prefill, most of the gap closes. Part of the cost comes from a missed fusion in ONNX Runtime, and my <a href="https://github.com/microsoft/onnxruntime/pull/33800">fix</a> is in review.</p>
+  <h2>Pin your threads</h2>
+  <p>My first numbers were wrong because I used all ten cores. The efficiency cores held up the performance cores, and the int8 SmolLM2 model dropped from 40 to 24 tokens per second. quantcost now uses performance cores only.</p>
+</Project>

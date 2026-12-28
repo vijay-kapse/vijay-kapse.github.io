@@ -1,0 +1,76 @@
+---
+title: Fixing a GELU that returned infinity
+summary: The fix in ONNX Runtime was one reordered multiplication. Most of the work was proving it on a chip I don’t have.
+date: 2026-10-05
+---
+import Gelu from '../../components/GeluDemo.astro';
+import Lanes from '../../components/fig/Lanes.astro';
+import Flow from '../../components/fig/Flow.astro';
+
+GELU is an activation function used in most transformers. For a large positive input it returns roughly the same number, so GELU of 40,000 should be about 40,000. In ONNX Runtime, on ARM chips with SVE, the 16-bit version returned infinity.
+
+## The bug
+
+The kernel computed this, where `t` is a tanh or erf term that is close to 1 for large inputs:
+
+```
+0.5 * (x * (1 + t))
+```
+
+On paper that’s fine. In 16-bit floats, the largest number you can store is 65,504. That’s the price of the format: it takes half the memory of a normal float and runs faster, and in return the range is small. When `x` is 40,000, `x * (1 + t)` is about 80,000, which doesn’t fit, so it becomes infinity. Half of infinity is still infinity.
+
+The fix is to do the halving first:
+
+```
+x * (0.5 * (1 + t))
+```
+
+Now the part in brackets is never more than 1, so the product can’t be bigger than `x`.
+
+There are only 63,488 finite 16-bit floats, so I didn’t have to sample. I ran all of them. The old order gave a wrong infinity for 1,024 inputs, which is every value from 32,768 up. The new order gave none.
+
+Drag the slider to move the input. The old version breaks halfway along.
+
+<Gelu />
+
+## Why nobody noticed
+
+Most inputs to a GELU are small numbers, somewhere near zero. You need a very large activation to reach 32,768, so in a healthy model it may never happen.
+
+When it does, the failure is hard to trace. Infinity spreads. The next layer multiplies it or subtracts it from another infinity, and you get NaN. By the end, the whole output is NaN and nothing points back to this line. The code never raised an error.
+
+## I didn’t find it first
+
+Another contributor, kjg0724, found this bug in the NEON version of the same kernel and [fixed it there](https://github.com/microsoft/onnxruntime/pull/32631). They noticed the SVE version had the same problem and left a note, because they had no SVE hardware to test on.
+
+I didn’t have any either. I used QEMU, which can emulate it.
+
+SVE is unusual because the vector length isn’t fixed. The same code runs on chips with 128-bit vectors and chips with 2,048-bit vectors. So I ran the tests at all 16 lengths, and moved the bad value through every position in the vector, because a bug like this can sit in one lane and not in another.
+
+<Lanes />
+
+The end of the data needs its own test. When the last few numbers don’t fill a vector, SVE switches off the lanes it doesn’t need. So each bad value was also placed in that leftover part.
+
+The same pull request fixes a second bug. The erf kernel returned 1.0 when the input was NaN. The kernel asks two questions: is `x` negative, and is it smaller than 4? NaN answers no to both, so it was treated as a large positive number, and the erf of a large positive number is 1.
+
+That’s arguably worse than infinity. NaN is there to tell you something went wrong upstream. This turned it into an ordinary number and hid it. The fix uses the one thing NaN can be tested for: it isn’t equal to itself.
+
+## The code that ships isn’t the code you read
+
+<Flow title="From source to the file that ships" steps={[['C++ source', 'What people read and edit'], ['Generator script', 'Runs the compiler with fixed flags'], ['Assembly file', 'Saved in the repo as raw machine code', 'hot'], ['Your build', 'Uses the assembly, not the C++']]} />
+
+Changing the C++ file wasn’t enough. ONNX Runtime ships these kernels as pre-generated assembly, so the C++ is only the source for a script that writes the real file.
+
+Before changing anything, I tried to regenerate the existing file and get exactly the same bytes. Otherwise I couldn’t tell my change apart from noise in the diff. The script didn’t run. It was pinned to C++17 and the source uses a C++20 feature. That became [a second pull request](https://github.com/microsoft/onnxruntime/pull/33047).
+
+With that and two other flags worked out, I got a byte-for-byte match. One of the flags was odd: the saved file had been made with an older setting than the one in the script, so 12 lines came out different until I matched it.
+
+Then I made the fix and regenerated the file. I also tested the assembly on its own, apart from the C++. The file that was shipping failed 1,200 checks across the 16 vector lengths. The new one failed none.
+
+## Checking that the test can fail
+
+No test had ever reached these kernels, which is how both bugs lasted. I added one. Then I put the old code back and ran it, to make sure it failed. It did, with the two errors I expected: `inf` where the answer was 32,768, and `1` where it was NaN.
+
+I couldn’t finish the full test suite. It has 32,447 tests and was too slow under emulation. I said so in the pull request, and showed function by function that only the two kernels I meant to change had changed.
+
+It was [merged](https://github.com/microsoft/onnxruntime/pull/33040) the next day.

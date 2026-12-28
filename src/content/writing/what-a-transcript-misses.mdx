@@ -1,0 +1,66 @@
+---
+title: What a transcript misses about a struggling learner
+summary: Two people can say the same sentence, one easily and one word by word. A language tutor that only reads text can’t tell them apart.
+date: 2026-12-21
+---
+import Bars from '../../components/fig/Bars.astro';
+import Dots from '../../components/fig/Dots.astro';
+import Flow from '../../components/fig/Flow.astro';
+
+Say "I would like a glass of water" easily. Now say it one word at a time, with a long stop before "glass". The transcript is the same.
+
+Many voice tutors turn speech into text and send the text to an LLM. So the tutor carries on at the same speed for both people, and one of them needed it to slow down.
+
+I built [Tutor Listener](/work/tutor-listener/) as a take-home project, on top of an audio model that answers questions about how someone sounds. It listens to each turn and decides one thing: carry on, or ease off.
+
+## How often the words hide it
+
+I used speechocean762, a public set of adults reading English sentences, each scored by five experts. I counted a clip as needing help when fewer than three of the five scored its fluency 8 or more out of 10.
+
+In the test set, 662 clips had a transcript that matched the sentence word for word. If you only read the text, nothing is wrong with any of them. The experts said 155 of them needed help. That’s almost one in four.
+
+<Dots title="662 clips with a perfect transcript, one dot each" total={662} hot={155} label="needed help" rest="were fine" />
+
+## Asking about the voice
+
+<Flow title="After each thing the learner says" steps={[['Listen', 'A few seconds of audio, no script'], ['Ask six questions', 'Each answer comes back as a probability'], ['Combine three', 'Hesitant, struggling, not confident'], ['Decide', 'Carry on, slow down, or give a hint', 'hot']]} />
+
+The app asks six questions about the audio. Does the speaker sound hesitant? Are they struggling to get the words out? How confident do they sound? Those three make one score, and above a set line the tutor eases off.
+
+The other answers help choose what to do. If the learner is slow or pausing, the tutor slows down. If not, it uses simpler words or gives a hint.
+
+All the questions are about how someone sounds. None ask what they feel.
+
+The questions have fixed answers, like yes or no, and the model returns a probability for each one. That’s more useful than a sentence of feedback. You can average it, compare it to a line, and get the same decision for the same clip.
+
+## Two kinds of mistake
+
+The tutor can push on past someone who is struggling. Or it can slow down for someone who was fine. The first one loses you a learner. The second is a bit annoying.
+
+So I counted the first as three times as bad, and picked the line that made the total cost lowest. That makes it ease off fairly often, on 47% of the clips in this set, where 38% needed it. With a different cost you’d get a different line, and whoever runs the app should choose that cost, not me.
+
+## Testing it without fooling myself
+
+I split the clips by speaker, so nobody appears in both sets. I set the line on one set and committed it before scoring the other. It isn’t a perfectly clean test, because I had already used the second set with different questions earlier in the project. I also wrote down what I’d count as failure before each step, in [a file in the repo](https://github.com/vijay-kapse/tutor-listener/blob/main/PREREG.md).
+
+Then I labelled 60 clips myself, by ear, before seeing any model output for them. I’d recommend this to anyone building on a model like this. It takes a few minutes, and you find out whether the question even has an answer.
+
+It cost me one idea. I had looked at moderating voice chat before this, and when I tried to label the clips myself, I couldn’t. That meant I had no way to tell whether a model was right, so I dropped it.
+
+## How it compares
+
+I gave the same 1,090 clips to three other methods. The score is AUC, which says how well each one puts the learners who need help above the ones who don’t. A coin flip gets 0.5 and a perfect ranking gets 1.
+
+<Bars title="How well each method ranks the learners who need help" max={1} digits={3} rows={[['Tutor Listener', 0.953, 'hot'], ['Azure pronunciation scorer', 0.951], ['Pauses and speaking rate', 0.923], ['LLM reading the transcript', 0.870]]} note="The LLM also got the timing of every word." />
+
+It clearly beats the LLM. It ties Azure’s scorer, which is built for this job and also gets to see the sentence the learner was meant to say.
+
+My own labels agreed with it on 48 of 60 clips. Of the 12 we disagreed on, 11 were clips where it wanted to slow down and I didn’t.
+
+## Pauses get you a long way
+
+Look at the third bar again. Before you pay for an audio model, count the pauses and the words per second. Speech recognition usually gives you the timings already, so it’s nearly free. In this data, timing carried most of the signal for spotting a struggling learner. Build that first, then see what an audio model adds for you.
+
+## What I don’t know
+
+These learners were reading sentences aloud, not talking, and all of them speak Mandarin as a first language. I couldn’t find a public set of real conversations with ratings. Before using this in a real app, I’d set the line again on that app’s own learners.

@@ -1,0 +1,65 @@
+---
+import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource-variable/source-serif-4/opsz.css';
+import '../styles/site.css';
+import { getPosts } from '../lib/posts';
+const { title, description = "Vijay Kapse is an AI engineer in New York. He works on LLMs and machine learning systems, and contributes to ONNX Runtime and MLX.", night = false, person = false, published } = Astro.props;
+const full = title ? `${title} · Vijay Kapse` : 'Vijay Kapse';
+const posts = await getPosts();
+const nav = [['Projects', '/work/'], ...(posts.length ? [['Writing', '/writing/']] : []), ['Research', '/research/'], ['About', '/about/']];
+const path = Astro.url.pathname;
+const url = new URL(path, Astro.site);
+const me = { '@type': 'Person', name: 'Vijay Kapse', url: new URL('/', Astro.site).href };
+const ld = published
+  ? { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: title, description, datePublished: published.toISOString().slice(0, 10), url: url.href, mainEntityOfPage: url.href, author: me }
+  : person
+    ? { '@context': 'https://schema.org', ...me, jobTitle: 'AI Engineer', description, email: 'mailto:vijayskofficial@gmail.com', image: new URL('/img/vijay.jpg', Astro.site).href,
+        address: { '@type': 'PostalAddress', addressLocality: 'New York', addressRegion: 'NY', addressCountry: 'US' },
+        sameAs: ['https://github.com/vijay-kapse', 'https://www.linkedin.com/in/vijay-kapse/'],
+        worksFor: { '@type': 'CollegeOrUniversity', name: 'Binghamton University' },
+        alumniOf: [{ '@type': 'CollegeOrUniversity', name: 'Binghamton University' }, { '@type': 'CollegeOrUniversity', name: 'Indian Institute of Technology Madras' }],
+        knowsAbout: ['Machine learning', 'Deep learning', 'Computer vision', 'Large language models', 'AI agents', 'LLM evaluation', 'Red teaming', 'Quantization', 'Model inference', 'ONNX Runtime', 'MLX', 'PyTorch', 'Python', 'C++'] }
+    : null;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    {posts.length > 0 && <link rel="alternate" type="application/rss+xml" title="Vijay Kapse" href="/rss.xml" />}
+    <meta name="author" content="Vijay Kapse" />
+    <meta property="og:site_name" content="Vijay Kapse" />
+    <meta property="og:type" content={published ? 'article' : person ? 'profile' : 'website'} />
+    {published && <meta property="article:published_time" content={published.toISOString()} />}
+    {published && <meta property="article:author" content="Vijay Kapse" />}
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={new URL('/img/share.jpg', Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#121a26" />
+    {ld && <script type="application/ld+json" set:html={JSON.stringify(ld)} />}
+  </head>
+  <body class={night ? 'night' : ''}>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <a class="name" href="/">Vijay Kapse</a>
+      <nav aria-label="Main">
+        {nav.map(([label, href]) => <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined}>{label}</a>)}
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+    <footer>
+      <p class="ask"><a href="mailto:vijayskofficial@gmail.com">vijayskofficial@gmail.com</a></p>
+      <ul>
+        <li><a rel="me" href="https://github.com/vijay-kapse">GitHub</a></li>
+        <li><a rel="me" href="https://www.linkedin.com/in/vijay-kapse/">LinkedIn</a></li>
+      </ul>
+    </footer>
+  </body>
+</html>

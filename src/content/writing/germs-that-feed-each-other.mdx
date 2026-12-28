@@ -1,0 +1,64 @@
+---
+title: Why hospital germs don’t live alone
+summary: We compared the microbes in a hospital, an office and metro stations. In the hospital, the neighbors looked much better at feeding the dangerous ones.
+date: 2025-10-30
+---
+import Bars from '../../components/fig/Bars.astro';
+import Flow from '../../components/fig/Flow.astro';
+
+Hospitals clean constantly, and harmful bacteria still come back. The usual explanation is about the germ itself: it resists disinfectant, or antibiotics, or drying out.
+
+At IIT Madras I worked on a different question with Pratyay Sengupta and Karthik Raman. What if part of the answer is the other microbes around it? Pratyay led the study. I worked on the methods. It’s a [preprint](https://doi.org/10.1101/2025.10.28.25339026), so it hasn’t been peer reviewed yet.
+
+## The data
+
+We didn’t collect samples. We used public data from Singapore, where other groups had sequenced the DNA from surfaces in three kinds of places: a large hospital, an office, and metro stations. That’s 567 samples in total, and 438 of them are from the hospital.
+
+<Bars title="Species found in each place" rows={[['Hospital', 782, 'hot'], ['Metro stations', 380], ['Office', 186]]} />
+
+You’d expect more species where you take more samples. So we also drew 30 samples from each place at random, 100 times over, and compared those. The hospital was still the most diverse and the office the least.
+
+## Three steps
+
+<Flow title="From DNA to a score" steps={[['Who lives together?', 'Link species that rise and fall together'], ['What could they trade?', 'Model the chemistry of each group from its genomes'], ['Does it help the harmful ones?', 'Add up the support they could receive', 'hot']]} />
+
+### Who lives together
+
+If two species tend to be plentiful in the same samples, we draw a line between them. Do that for every pair and you get a network.
+
+This is easy to get wrong. Sequencing gives you shares, not counts. If one species goes up, the others go down on paper even if nothing happened to them, and that creates links that aren’t real. We used a method made for this kind of data, left out rare species, and kept only links that survived repeated resampling.
+
+<Bars title="Links between species in each network" rows={[['Hospital (83 species)', 506, 'hot'], ['Metro stations (43 species)', 97], ['Office (14 species)', 30]]} />
+
+In the hospital network, the best-connected species included *Klebsiella pneumoniae*, *Staphylococcus aureus* and *Serratia marcescens*, which are all well-known causes of hospital infections. They weren’t at the edges. They were in the middle.
+
+Only one link showed up in all three places. Most of the structure belongs to the place, not to the species.
+
+### What they could trade
+
+A link only says that two species appear together. It doesn’t say why. They might help each other, or they might both like damp sinks.
+
+To get closer to a reason, we built a metabolic model for each species. It’s a list of the chemical reactions its genome allows, so you can ask what it needs, what it can make, and what it gives off. Put nine of them together and you can estimate how much they could trade and how much they’d compete for the same food.
+
+The office groups mostly competed. They were closely related and wanted the same things. The hospital and metro groups were more varied, and had more to offer each other.
+
+### Who gets the support
+
+Then we counted only the support going to species known to cause disease, and turned it into a score, the Pathogen Support Index. A higher score means the community could supply more of what its harmful members need.
+
+The hospital groups scored significantly higher than both other places. The metro and the office weren’t clearly different from each other.
+
+<Bars title="Share of species known to cause disease" unit="%" digits={1} max={100} rows={[['Hospital', 55.9, 'hot'], ['Metro stations', 41.8], ['Office', 40]]} note="Most are in the group that causes mild to moderate illness." />
+
+## What it could mean
+
+If this holds up, a harmful species might be hard to remove partly because its neighbors keep feeding it. Then you could look at what’s being passed around, or at the species doing the feeding, and not only at the germ. That’s an idea to test, not advice for a hospital.
+
+## What we can’t say
+
+- The trades are predicted from genomes. Nobody measured them on a real surface.
+- It’s one hospital in one city.
+- The office and metro stations had far fewer samples. We corrected for that, but correction isn’t the same as data.
+- We didn’t have temperature, humidity or how often each surface was cleaned, and all of those matter.
+
+The [code and data](https://github.com/RamanLab/hospital_microbiome) are public.

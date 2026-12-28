@@ -1,0 +1,18 @@
+---
+// Horizontal bars. rows: [label, value, 'hot'?]; or with series: [label, [v1, v2]].
+const { title, rows, max, unit = '', series, note, digits } = Astro.props;
+const flat = rows.flatMap((r: any) => r[1]);
+const top = max ?? Math.max(...flat);
+const show = (v: number) => (digits === undefined ? v.toLocaleString('en-US') : v.toFixed(digits)) + unit;
+---
+<figure class="chart">
+  <figcaption>{title}</figcaption>
+  {series && <p class="legend">{series.map((s: string, i: number) => <span><i class={`s${i}`}></i>{s}</span>)}</p>}
+  <dl>
+    {rows.map(([label, v, hot]: any) => <div><dt>{label}</dt><dd>
+      {[v].flat().map((x: number, i: number) => <span class="bar" title={`${label}${series ? ', ' + series[i] : ''}: ${show(x)}`}>
+        <i class={series ? `s${i}` : hot ? 'hot' : ''} style={`width:${(x / top) * 100}%`}></i><b>{show(x)}</b></span>)}
+    </dd></div>)}
+  </dl>
+  {note && <p class="note">{note}</p>}
+</figure>

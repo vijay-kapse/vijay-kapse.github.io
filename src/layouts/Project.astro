@@ -1,0 +1,18 @@
+---
+import Base from './Base.astro';
+const { title, lead, links = [], facts = [], next } = Astro.props;
+---
+<Base title={title} description={lead}>
+  <article class="page">
+    <header class="head">
+      <h1>{title}</h1>
+      <p class="lead">{lead}</p>
+      {links.length > 0 && <ul class="links">{links.map(([t, h]: string[]) => <li><a href={h}>{t}</a></li>)}</ul>}
+    </header>
+    <div class="cols">
+      <div class="prose"><slot /></div>
+      {facts.length > 0 && <dl class="side">{facts.map(([k, v]: string[]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+    </div>
+    {next && <p class="next">Next: <a href={next[1]}>{next[0]}</a></p>}
+  </article>
+</Base>

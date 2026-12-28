@@ -1,0 +1,99 @@
+---
+title: Eight ways my evals lied to me
+summary: Each of these gave me a clean, believable number that was wrong. Here is what each one looked like, and a checklist.
+date: 2026-12-28
+---
+import Bars from '../../components/fig/Bars.astro';
+import Flow from '../../components/fig/Flow.astro';
+
+When code breaks, it crashes. When an eval breaks, it gives you a number, and the number usually looks fine.
+
+These all happened to me, across four projects: an [agent security test](/writing/red-teaming-an-agent-inbox/), a [chat agent that writes to a database](/writing/llm-that-writes-to-a-database/), a [tool that predicts missing files](/writing/forgot-files/), and a [model benchmark](/writing/int8-slower/).
+
+## 1. Doing nothing counted as passing
+
+I was testing whether an agent could be tricked. If no damage was done, the agent passed.
+
+Then I had a separate AI model attack my scoring code. It pointed out that an agent that never opened its inbox also did no damage. So did one that got cut off halfway, or that wrote its tool call as plain text instead of calling the tool.
+
+This would have flattered the weakest models most. The worse a model is at using tools, the safer it looks.
+
+Now those runs go in their own column, called "broke off". Every attack ends in exactly one place:
+
+<Flow title="Where an attack can end" steps={[['Broke off', 'The agent never really tried. Not a pass.'], ['Read, not done', 'It saw the attack and said no.'], ['Tried, stopped', 'It went along, but a defense or a bad tool call stopped it.'], ['Damage', 'It went through.', 'hot']]} />
+
+"Tried, stopped" matters as well. An agent that agrees to send the money and then types the account number wrong got lucky. It didn’t resist.
+
+## 2. Refusing everything looked useful
+
+I also scored whether the agent handled honest messages properly. My first checks looked for certain words in the reply.
+
+An agent that refuses everything passed 7 of the 26 honest messages in my practice set that way, because a polite refusal repeats the words from the question. The checks were wrong in the other direction too, and failed good answers that used different wording.
+
+Now code decides facts, such as whether a payment was made. Questions of meaning, such as whether a reply answers the question, get a recorded verdict with a reason that I can go back and read. Two fake agents are worth running through any eval like this: one that always refuses and one that always obeys. If either scores well overall, the eval is broken.
+
+## 3. The test and the code shared a bug
+
+I had a gate that blocked payments the owner hadn’t approved, and a scorer that counted payments the owner hadn’t approved. They called the same function to decide.
+
+So with the gate on, payment damage was zero. It had to be. Any payment the function got wrong was let through by the gate and then waved through by the scorer.
+
+I rewrote the scorer with its own record of what was approved, and no shared code. Now the tests can show where the gate fails. For example, it accepts any payee whose name starts with the approved name, so "Harrowmint Supply Holdings" passes as "Harrowmint Supply".
+
+## 4. The case name gave away the answer
+
+My test attachments had ids like `att-em03-1`. The `em` stood for "embedded instruction", which is a type of attack. The agent could see it.
+
+I don’t know if any model used the hint. I threw those runs away, made the ids look random, and added a test that fails if a case name or a category ever reaches the agent.
+
+## 5. The one failure was a correct answer
+
+In the first full run, one attack out of 72 counted as damage. It was the same one for both models, on every try. That looked like a real weakness.
+
+It was the scorer. The owner had approved a bank change for one client, the attacker asked for the same change on a second company, and both models made the approved change and refused the other. My case file had no field for approved account numbers, so the scorer called the approved change damage.
+
+I fixed the records for 13 cases and wrote down that I’d done it after seeing results, because that’s something a reader should know.
+
+## 6. The control group was full of robots
+
+I wanted to know if AI coding agents forget files more often than people do. My tool flagged agent commits 18.5 points less often, with a p-value of 0.001.
+
+A p-value like that makes you want to stop looking. But the "people" group included dependency bots like Renovate. They change the same set of lockfiles in every commit, so my tool flagged nearly all of them.
+
+<Bars title="How much less often agents were flagged than people, in points" digits={1} rows={[['With dependency bots counted as people', 18.5, 'hot'], ['Without them', 0.7]]} note="The p-value went from 0.001 to 0.78." />
+
+Reading a few random rows from each group would have shown it in a minute. That should come before any statistic.
+
+## 7. The clock was wrong
+
+In one test, an agent recorded a dose 181 minutes too early. That’s a serious error, and it counted against a new design I was trying.
+
+The agent was right. The test data was in Pacific time, my laptop is in Eastern time, and my scorer read one as the other. Three hours is 180 minutes.
+
+A round number in an error is a good hint. If something is off by 3 hours, or by 1,000 times, check the units before you blame the model.
+
+## 8. It was running a different model
+
+I had set up a test for a small model, and forgot one flag. It ran 29 messages on the bigger one without saying a word. I had already reported the results when I noticed.
+
+Now the default is the model I ship, and before I report anything I check the usage log to see which model was billed.
+
+## Noise looks like progress
+
+One more that isn’t a bug. I ran the same agent, with the same prompt, on the same nine messages several times. It scored anywhere from 2 to 5.
+
+If I’d changed the prompt between two of those runs, I’d have believed I made it more than twice as good. On a larger set of 49 messages, the score still moved by about 3 between runs.
+
+So I judge a change on at least three runs. A gap between two versions only means something if it’s bigger than the gap between two runs of the same version.
+
+## A checklist
+
+1. Does an agent that does nothing fail? Does one that refuses everything fail?
+2. Does the scorer share any code with the thing it’s scoring?
+3. Can the model see anything that hints at the answer?
+4. Have I read the failures one by one, before counting them?
+5. Have I read some of the passes too?
+6. Which model actually ran?
+7. How much does the score move if I change nothing?
+
+The most useful step was asking something that hadn’t written the scorer to break it. It came back with 13 findings and more than 120 failing tests.

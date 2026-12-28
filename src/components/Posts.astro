@@ -1,0 +1,11 @@
+---
+const { posts, level: H = 'h3' } = Astro.props;
+---
+<ul class="posts">
+  {posts.map(({ entry, draft }: any) => (
+    <li><a href={`/writing/${entry.id}/`}>
+      <H>{entry.data.title}{draft && <span class="draft">Draft, only on your Mac</span>}</H>
+      <p>{entry.data.summary}</p>
+    </a></li>
+  ))}
+</ul>

@@ -1,0 +1,70 @@
+---
+title: Ranking papers with a single token
+summary: I added a relevance score to a tool for literature reviews, using a small model on a server with no GPU. Then I measured it, and changed what the screen says.
+date: 2026-10-29
+---
+import Bars from '../../components/fig/Bars.astro';
+import Dots from '../../components/fig/Dots.astro';
+import Flow from '../../components/fig/Flow.astro';
+
+A systematic review starts with a search that returns hundreds of papers. Someone then reads every title and abstract to find the few that belong. It’s slow, and it’s where people get tired and miss things.
+
+At Binghamton I work on RMS, a set of tools for this kind of research. One part, TRACE, searches Scopus, IEEE, Web of Science and others, removes duplicates and lets a team sort the papers. I wanted it to suggest which ones to read first.
+
+<Flow title="How a paper gets its score" steps={[['Find the abstract', 'From several sources, matched by DOI or title'], ['Ask one question', 'Is this paper relevant to the review? Yes or no'], ['Read the odds', 'How strongly the model leans to yes over no', 'hot'], ['Sort', 'Strongest yes at the top']]} />
+
+## One token is enough
+
+The obvious way is to ask an LLM to rate each paper from 1 to 10 and explain why. That has two problems. Models give the same few numbers to almost everything, and every word of the explanation costs time.
+
+So I don’t let it write anything. The prompt has the research question, the rules for what counts, the title and the abstract. It ends with a yes or no question. Then I look at the probability the model gives to "yes" and to "no" as its next word, and take the difference.
+
+That one number is enough to sort by. A paper with a strong yes goes above a paper with a weak one, even though both would have been a plain "yes" in text.
+
+## No GPU
+
+The server has four CPU cores and no graphics card. On it I run Qwen3.5 9B, quantized to 4 bits, with llama.cpp. All inference is on the CPU.
+
+At first each paper took about 30 seconds. Most of that was the model reading the same instructions and the same research question again and again. That part is around 330 tokens and never changes within a project. llama.cpp can save its state after reading it and start from there for each paper.
+
+<Bars title="Seconds per paper, upper end" rows={[['Reading everything each time', 30], ['Reusing the shared part', 20, 'hot']]} note="With an abstract it takes 15 to 20 seconds. A project of 160 papers is ready in about 45 minutes." />
+
+It runs in the background, so nobody waits for it. If the research question changes, everything is scored again.
+
+## Abstracts were the hard part
+
+The databases don’t give you the abstracts with the search results, and a title alone isn’t much to judge by.
+
+OpenAlex has most of them, but some publishers hold theirs back. So the worker tries one source after another: OpenAlex, ScienceDirect, IEEE, Semantic Scholar, Springer. When it matches by title, the title has to be at least 92% the same, or it would attach the wrong abstract to a paper, which is worse than having none. If nothing works, a person can paste it in.
+
+## Does it work?
+
+One finished project had 519 papers that people had already sorted. Only 19 were relevant.
+
+<Dots title="The project I tested on, one dot per paper" total={519} hot={19} label="relevant" rest="not relevant" />
+
+I scored all of them and compared the order with what the people had decided. If you read the papers in the model’s order, how many of the 19 do you find?
+
+<Bars title="Relevant papers found, out of 19" series={['Model’s order', 'Random order, on average']} digits={1} rows={[['After 20 papers', [2, 0.7]], ['After 50 papers', [4, 1.8]], ['After 100 papers', [7, 3.7]]]} />
+
+That’s about twice as good as chance at 100 papers. The AUC is 0.71, where 0.5 is a coin flip and 1.0 is perfect. It’s a real signal, but a weak one. After 100 papers you’d still be missing 12 of the 19.
+
+One project with 19 relevant papers is also a small test. I wouldn’t promise the same number on another topic.
+
+## So I changed the screen
+
+The first version showed a percentage next to every paper. It was calibrated on that same project, so in a sense it was correct. But "82%" looks like a measurement, and it invites people to skip papers.
+
+I took the percentages out. Now the screen shows a position, such as 12 of 160, and one of three labels: possibly relevant, unclear, or likely not relevant. If you open a paper, it says why it’s placed there and where its abstract came from.
+
+The model never moves a paper into or out of a category. It changes the order you read in, and nothing else. With an AUC of 0.71, that’s as much as I’d trust it with.
+
+## The bug I didn’t expect
+
+Every few minutes the worker made sure its database columns existed, with `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`. That sounds harmless when the column is already there.
+
+Postgres takes an exclusive lock on the table anyway, before it checks. So a background job with nothing to change was blocking reads for the people using the site, and it deadlocked with a scoring run. Now it looks up which columns exist first, and only alters the table if one is missing.
+
+## What I’d try next
+
+A larger model is the obvious step, but I’d rather use the labels people are already making. After someone has sorted 30 papers, the tool knows a lot more about what they want than the research question says. That should help more than a better prompt.

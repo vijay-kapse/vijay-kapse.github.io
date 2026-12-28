@@ -1,0 +1,18 @@
+{
+  "name": "vijay-kapse.github.io",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev --port 4400",
+    "build": "astro build",
+    "preview": "astro preview --port 4400"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^8.2.1",
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.8",
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource-variable/source-serif-4": "^6.0.1",
+    "astro": "^7.5.3"
+  }
+}

@@ -1,0 +1,79 @@
+---
+title: Letting an LLM write to a production database
+summary: Reading is easy to forgive. When a chat agent saves the wrong row, someone acts on it later. What I moved out of the model, and what I left in.
+date: 2026-11-13
+---
+import Bars from '../../components/fig/Bars.astro';
+import Flow from '../../components/fig/Flow.astro';
+
+I built a chat agent that’s used in production to keep veterinary records. You send it a plain message, and it finds the right animal, saves what happened, and works out what’s due next. It’s an AI agent built on tool calling, with more than 35 typed tools, and it writes to Postgres.
+
+A chatbot that gives a bad answer wastes a minute. An agent that saves a bad row leaves something behind that looks exactly like a good row. Most of the engineering is about that difference.
+
+<Flow title="What happens to one message" steps={[['Message', '"Gave her 3 ml this morning"'], ['Model', 'Decides what was said and which tools to call'], ['Code', 'Does the arithmetic, checks ids, dates and limits', 'hot'], ['Database', 'Saves the row, with Undo']]} />
+
+## The model doesn’t do arithmetic
+
+In one test, a strong model worked out a dose in millilitres and got it 2.2 times too high. The sentence around it was fluent and confident.
+
+So there’s a tool for it. The model passes in the drug, the weight and the rate. Code does the sum and returns the number, and the model is only allowed to repeat it.
+
+The model also can’t supply facts from memory when the fact matters. If a number isn’t in our table or on the product label, the answer is "I don’t have that", not the model’s best recollection.
+
+## Tell it at the moment it acts
+
+I had a rule in the system prompt about when to offer a record. In six runs, the agent followed it zero times.
+
+Then I moved the same rule out of the prompt. I put it in the description of the tool it was about, and in the note the tool sends back after it’s called.
+
+<Bars title="Runs out of 6 where the agent followed one rule" max={6} rows={[['Rule in the system prompt', 0], ['Rule in the tool and its reply', 5, 'hot']]} />
+
+My guess is that the prompt is far away by the time the model is choosing a tool, and the tool description is right there. Across that round of testing, hints in the tools beat sentences in the prompt, so that’s now where I put them first.
+
+The same idea applies to errors. "Invalid id" tells the model nothing. "No animal has that tag, ask which one they mean" tells it what to do next.
+
+## Some mistakes shouldn’t be fixed with words
+
+People write "gave it to her earlier". Earlier when? The model would pick a time, and sometimes it picked badly.
+
+No wording fixed that reliably, so it’s handled in code. If the person didn’t give a clock time or a date, the dose is filed at the time of the message, whatever the model chose. That’s the safe side to be wrong on, because waiting periods are counted from the dose.
+
+That became my rule of thumb. If a mistake must never happen, it belongs in code. If it’s a matter of judgment, it belongs in the prompt, and I accept that it’ll be wrong some of the time.
+
+## Tapping to confirm was safer, and people didn’t tap
+
+At first the agent saved some things directly, and for others it showed a card you had to tap. I looked at what happened to those records later.
+
+<Bars title="Records that were later deleted" unit="%" max={30} digits={0} rows={[['Saved after a tap (57)', 0], ['Saved by the agent directly (83)', 21.7, 'hot']]} note="18 of the 83 direct saves were deleted. None of the 57 confirmed ones were." />
+
+That looks like an easy decision. Ask for a tap every time.
+
+But about half of the cards were never tapped. People had told the agent what happened, got a reply that sounded like it was handled, and moved on. The record didn’t exist. A missing record is an error too, and a quieter one, since nobody deletes a row that was never there.
+
+So the design changed. Most things save immediately, with an Undo button and an Edit button on the saved line. Doses still wait for a tap. The question I ask for each type of record is which mistake is worse, a wrong row or a missing one, and how easily someone would notice.
+
+## Never say "saved" when it isn’t
+
+The error I disliked most was the agent saying "Done, I’ve logged it" when it had only shown a card. To the reader, that’s the same as a lie.
+
+So it’s a hard fail in my tests. The check looks for claims like "saved" or "logged" in the reply and compares them with what was really written during that turn. The same check runs over production conversations, and the count is supposed to be zero.
+
+## Comparing two designs
+
+I had two designs. The old one used a small model with separate extraction steps around it. The new one gave a single stronger model the tools and let it work.
+
+I had a set of 49 messages written by a separate agent that hadn’t seen the code, and ran both designs on it. The checks read the reply and also every row that was written.
+
+<Bars title="Messages handled correctly, out of 49" max={49} rows={[['Old design', 44], ['New design, Claude Haiku', 35], ['New design, Claude Sonnet', 43], ['New design, GPT-5.4', 47, 'hot']]} note="The old design moved between 41 and 46 over several runs. The new one on GPT-5.4 got 47 or 48 each time." />
+
+If I’d only tested the new design on Claude, I’d have thrown it away. On GPT-5.4 it was better in every run. I don’t read that as one model being better than another. My prompts had been tuned on OpenAI models, and that tuning doesn’t carry over. A design and a model have to be tested as a pair.
+
+The new design was also about twice as slow, and I later moved it to a smaller model to bring that down. That smaller version has had less testing than the one in the chart.
+
+## Test what breaks
+
+I used to run the full set after every change. About 90% of the cost went on messages that always pass.
+
+Now I keep a short list of the ones that fail. I run the most common failure first and stop as soon as it fails, because a version that can’t fix the thing it was meant to fix doesn’t need the other tests. The full set only runs at the end, to check nothing else broke.
+
+When the agent makes a mistake in production, the conversation becomes a test. Those are the best tests I have, because nobody would have thought to write them.

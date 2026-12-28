@@ -1,0 +1,69 @@
+---
+title: int8 made my model half as fast
+summary: The int8 version was a quarter of the size, and inference ran at 0.47x the speed on my M4. Here is where the time went.
+date: 2026-11-01
+---
+import Bars from '../../components/fig/Bars.astro';
+
+The usual advice is to quantize a model so it gets smaller and faster. I wrote [quantcost](/work/quantcost/) to check that on my own laptop, an Apple M4, using ONNX Runtime for inference on the CPU.
+
+<Bars title="Tokens per second, Qwen2.5 0.5B on an M4" digits={1} rows={[['fp32', 21.5], ['int4', 18.4], ['int8', 10.2, 'hot']]} />
+
+Here’s the full picture. Perplexity measures how surprised the model is by real text, so lower is better.
+
+| Qwen2.5 0.5B | Size | Tokens/s | Perplexity |
+| --- | --- | --- | --- |
+| fp32 | 1,901 MB | 21.5 | 19.26 |
+| int8 | 488 MB | 10.2 | 21.19 |
+| int4 | 750 MB | 18.4 | 22.28 |
+
+Smaller, yes. Faster, no. int8 ran at 0.47x the speed of fp32. I tried a second model, SmolLM2 135M, and got 0.47x again.
+
+Quality dropped a little too. Perplexity went up 10% with int8 and 16% with int4. Peak memory hardly moved for int8, from 3,282 MB to 3,052, even though the file is a quarter of the size.
+
+## What int8 is supposed to do
+
+A normal weight takes 32 bits. Quantizing to int8 squeezes it into 8, by storing a small whole number and a shared scale to multiply it by. The file gets four times smaller.
+
+It should also be faster. When a model writes, most of the time goes on reading weights from memory. A quarter of the bytes should take a quarter of the reading.
+
+That only works if the processor can multiply the small numbers directly. If it has to turn them back into full floats first, you’ve added a step.
+
+## It depends on how many tokens you feed it
+
+When a model writes text, it handles one token per step. When it reads your prompt, it handles many at once. I ran the same files both ways. This was a separate run from the one above, so the writing numbers differ a little.
+
+<Bars title="Speed compared with fp32. 1.00x means the same speed." unit="x" digits={2} series={['Reading 512 tokens at once', 'Writing one at a time']} rows={[['SmolLM2 int8', [0.79, 0.43]], ['SmolLM2 int4', [0.31, 0.68]], ['Qwen int8', [0.97, 0.59]], ['Qwen int4', [0.36, 1.02]]]} />
+
+int8 nearly catches up on a long prompt. That points to a cost paid once per step. ONNX Runtime was unpacking the int8 weights back to floats before multiplying, and with one token there is nothing to share that work with.
+
+int4 is the other way round, because it uses a different kernel. So the better format depends on whether your app mostly reads or mostly writes.
+
+## Part of it was a missed optimization
+
+ONNX Runtime can fuse the unpacking and the multiplication into one fast step. Many small models use the same weights for the first and last layer, and a safety check turned the fusion off whenever weights were shared. So the biggest matrix in the model was unpacked in full for every token. For SmolLM2 on an ARM server, that was 44% of the time spent writing.
+
+I have [a pull request](https://github.com/microsoft/onnxruntime/pull/33800) open that makes the fusion safe for shared weights.
+
+<Bars title="Milliseconds per token on the ARM server. Shorter is better." digits={1} rows={[['SmolLM2, fp32', 13.2], ['SmolLM2, int8 today', 17.8], ['SmolLM2, int8 with the fix', 9.0, 'hot'], ['Qwen, fp32', 51.7], ['Qwen, int8 today', 69.2], ['Qwen, int8 with the fix', 29.3, 'hot']]} />
+
+With the fix, int8 latency goes from worse than fp32 to better, by 1.5x on SmolLM2 and 1.8x on Qwen. The quality barely changes: perplexity on SmolLM2 moves from 35.28 to 35.35.
+
+The safety check was there for a reason. An earlier version had crashed on a Whisper model, and turning off the fusion for shared weights stopped it. The real cause was different: the weights lived in an outer part of the graph, where the code didn’t look. So the pull request checks for that directly, and lets sharing through. It’s still in review, and I measured it on the server, not on my M4.
+
+## Three ways I got wrong numbers
+
+**Using every core.** My M4 has 4 fast cores and 6 slow ones. With all ten, int8 on SmolLM2 dropped from 40 to 24 tokens per second, because the fast cores finish and wait for the slow ones. My first set of numbers was wrong because of this.
+
+**Timing a cold file.** Right after a download, fp32 ran at 17 tokens per second. Once the file was in memory, it ran at 64. If your baseline is the cold one, everything after it looks fast.
+
+**Measuring memory in one process.** Peak memory only goes up. If you test three models in one process, the last one gets blamed for all of them. quantcost runs each in its own process.
+
+## What I’d do
+
+On my laptop, I’d quantize to fit a model in memory, not to speed it up. Your machine may be different, and it takes two or three minutes to find out:
+
+```
+pip install quantcost
+quantcost run
+```

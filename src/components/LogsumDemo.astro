@@ -1,0 +1,26 @@
+<div class="lab">
+  <div class="key"><span class="was">Before</span><span class="now">After my fix</span></div>
+  <div class="logbars" id="bars"></div>
+  <p>Change the four inputs with + and −</p>
+</div>
+<script>
+  const nums = [1, 2, 3, 4], bars = document.getElementById('bars')!;
+  const scan = () => {
+    let max = 0, sum = 0;
+    const rows = nums.map((n) => { max = Math.max(max, n); sum += Math.exp(n); return [max, Math.log(sum)]; });
+    const top = Math.max(...rows.map((r) => r[1]), 1);
+    [...bars.children].forEach((d, i) => {
+      d.querySelector('output')!.textContent = String(nums[i]);
+      d.querySelectorAll('i').forEach((b, j) => { const y = rows[i][j]; b.dataset.v = j ? y.toFixed(2) : String(y); b.style.height = (y / top) * 84 + '%'; });
+    });
+  };
+  nums.forEach((n, i) => {
+    const d = document.createElement('div');
+    d.innerHTML = `<div class="two"><i class="a"></i><i class="b"></i></div><div class="step"><button type="button" aria-label="Lower input ${i + 1}">−</button><output>${n}</output><button type="button" aria-label="Raise input ${i + 1}">+</button></div>`;
+    const [dn, up] = d.querySelectorAll('button');
+    dn.onclick = () => { nums[i] = Math.max(0, nums[i] - 1); scan(); };
+    up.onclick = () => { nums[i] = Math.min(9, nums[i] + 1); scan(); };
+    bars.append(d);
+  });
+  scan();
+</script>

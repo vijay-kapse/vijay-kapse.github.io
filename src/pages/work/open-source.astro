@@ -1,0 +1,30 @@
+---
+import Gelu from '../../components/GeluDemo.astro';
+import Logsum from '../../components/LogsumDemo.astro';
+import Project from '../../layouts/Project.astro';
+const ort = 'https://github.com/microsoft/onnxruntime/pull/', mlx = 'https://github.com/ml-explore/mlx/pull/';
+---
+<Project title="ONNX Runtime and MLX" lead="I fix bugs in the inference runtimes that other people’s models run on. Most are numerical: the code returns a wrong answer and no error."
+  links={[['Write-up of the GELU fix', '/writing/gelu-infinity/'], ['All pull requests', 'https://github.com/search?q=author%3Avijay-kapse+is%3Apr+-user%3Avijay-kapse&type=pullrequests']]}
+  facts={[['Merged', '2 in ONNX Runtime (Microsoft), 2 in MLX (Apple)'], ['In review', '1 in ONNX Runtime, 1 in ExecuTorch (Meta)'], ['Languages', 'C++ and Python']]}
+  next={['quantcost', '/work/quantcost/']}>
+  <h2>Merged</h2>
+  <h3>fp16 overflow in GELU, ONNX Runtime</h3>
+  <p>The ARM SVE kernel computed <code>x * (1 + t)</code> in fp16 before scaling by 0.5. For inputs of 32,768 and up, the intermediate overflows and the kernel returns infinity. Reordering the multiplication removes the overflow.</p>
+  <pre><code>- 0.5 * (x * (1 + t))
++ x * (0.5 * (1 + t))</code></pre>
+  <p>Checked over all 63,488 finite fp16 inputs, wrong infinities went from 1,024 to 0. <a href={ort + '33040'}>#33040</a></p>
+  <Gelu />
+  <h3>SVE assembly generator, ONNX Runtime</h3>
+  <p>The script that generates the SVE assembly was pinned to C++17, but its source uses C++20, so it no longer ran. I found it while working on the GELU fix. <a href={ort + '33047'}>#33047</a></p>
+  <h3>Integer inputs in logcumsumexp, MLX</h3>
+  <p>Integer inputs weren’t promoted to float, so <code>logaddexp</code> truncated at every step and the result was a cumulative max. That was true for 96 of 96 integer cases I tested. <a href={mlx + '4625'}>#4625</a></p>
+  <Logsum />
+  <h3>vmap of irfft to an odd length, MLX</h3>
+  <p><code>vmap</code> assumed an even output length, so asking for 7 values returned 6. The fix stores one extra bit of state. <a href={mlx + '4637'}>#4637</a></p>
+  <h2>In review</h2>
+  <h3>CoreML quantizer cache, ExecuTorch</h3>
+  <p>The quantizer rebuilt the same 405 pattern graphs for every model. Caching them takes later runs from about 30 seconds to half a second. <a href="https://github.com/pytorch/executorch/pull/23323">#23323</a></p>
+  <h3>Shared weights in MatMulNBits fusion, ONNX Runtime</h3>
+  <p>Models that share weights between the embedding and the output layer dequantized the whole matrix on every token. I found it with <a href="/work/quantcost/">quantcost</a>. <a href={ort + '33800'}>#33800</a></p>
+</Project>

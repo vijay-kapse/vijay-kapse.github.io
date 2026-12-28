@@ -1,0 +1,39 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="About" person description="Vijay Kapse is an AI engineer in New York. Where he has worked and studied, and his skills.">
+  <div class="page"><header class="head"><h1>About</h1>
+    <p class="lead">I’m an AI engineer in New York. Since 2023 I’ve worked on microbiome research, medical imaging, fraud detection and LLMs, and I fix bugs in ONNX Runtime and MLX.</p></header>
+    <div class="cols">
+      <div class="prose">
+        <h2 id="experience">Experience</h2>
+        <ul class="jobs">
+          <li><p class="when">Sep 2025 to present</p><h3>Machine Learning Researcher, Binghamton University</h3>
+            <p>I build machine learning tools for research. In RMS, a set of tools for systematic literature reviews, I added <a href="/writing/ranking-papers-with-one-token/">relevance ranking</a> with a local LLM that runs inference on a server with no GPU. I’m a co-author of <a href="/writing/llm-explains-not-decides/">COMPASS</a>, a system that recommends college majors, accepted at HICSS 2027.</p></li>
+          <li><p class="when">Apr 2025 to Aug 2025</p><h3>Data Scientist, Subex</h3>
+            <p>I led a team of 4 building the pipelines and fraud models for a telecom client’s 180M+ call records a day, in Docker on Kubernetes. I also deployed LLMs on Subex’s own servers and worked with the fraud analysts through the rollout.</p></li>
+          <li><p class="when">Jun 2024 to Apr 2025</p><h3>AI Engineer, Manipal Hospitals</h3>
+            <p>I was the first hire on a project that finds blocked heart arteries in CT scans. I trained the deep learning models (computer vision on CT images) on 5 TB of scans and worked with cardiologists on the data behind them. The team grew to 8 and we deployed it to production. The model reached 99.7% recall on about 2,000 patients.</p></li>
+          <li><p class="when">Feb 2023 to Jun 2024</p><h3>Research Intern, IIT Madras</h3>
+            <p>I ran statistical and network analysis in Python and R on microbiome data, including NASA datasets. The work on <a href="/writing/germs-that-feed-each-other/">hospital microbes</a> became a preprint that I co-authored, and it won the Best Abstract Award at AIRSS, the All India Research Scholars' Summit.</p></li>
+        </ul>
+        <h2>Education</h2>
+        <ul class="jobs">
+          <li><p class="when">2025 to Aug 2026</p><h3>Master of Science (MS), Data Analytics, Binghamton University</h3></li>
+          <li><p class="when">2024</p><h3>Bachelor of Science (BS), Computer Science and Data Science, IIT Madras</h3></li>
+        </ul>
+        <h2>Skills</h2>
+        <p>Machine learning, deep learning, computer vision, LLMs, AI agents, tool calling, LLM evals, red teaming, quantization, model inference</p>
+        <p>Python, C++, TypeScript, SQL, R, PyTorch, ONNX Runtime, MLX, llama.cpp, ExecuTorch, PySpark, MLflow, PostgreSQL, React, Docker, Kubernetes, Git</p>
+      </div>
+      <div class="side">
+        <img class="me" src="/img/vijay.jpg" width="400" height="400" alt="Vijay smiling, wearing white headphones" />
+        <ul class="links">
+          <li><a href="mailto:vijayskofficial@gmail.com">Email</a></li>
+          <li><a rel="me" href="https://github.com/vijay-kapse">GitHub</a></li>
+          <li><a rel="me" href="https://www.linkedin.com/in/vijay-kapse/">LinkedIn</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</Base>

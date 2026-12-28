@@ -1,0 +1,9 @@
+---
+// Steps joined by arrows. steps: [name, detail, 'hot'?]
+const { title, steps, note } = Astro.props;
+---
+<figure class="chart">
+  <figcaption>{title}</figcaption>
+  <ol class:list={["flow", steps.length > 4 && "five"]}>{steps.map(([name, detail, hot]: string[]) => <li class={hot ? 'hot' : ''}><b>{name}</b><span>{detail}</span></li>)}</ol>
+  {note && <p class="note">{note}</p>}
+</figure>

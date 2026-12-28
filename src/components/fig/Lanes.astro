@@ -1,0 +1,14 @@
+---
+// The 16 legal SVE vector lengths, drawn as 16-bit lanes, with one bad value in a different lane each time.
+// Each row is its own stretched SVG so the labels stay real text and never shrink on a phone.
+const rows = Array.from({ length: 16 }, (_, r) => ({ bits: 128 * (r + 1), lanes: 8 * (r + 1), bad: (r * 7 + 3) % (8 * (r + 1)) }));
+const w = 4.1;
+---
+<figure class="chart">
+  <figcaption>The 16 vector lengths I tested, in bits. Each small block holds one 16-bit number.</figcaption>
+  <div class="lanes" role="img" aria-label="Sixteen rows of blocks, from 8 blocks at 128 bits to 128 blocks at 2,048 bits, each with one marked block in a different place">
+    {rows.map((r) => <div><span>{r.bits.toLocaleString('en-US')}</span>
+      <svg viewBox={`0 0 ${128 * w} 12`} preserveAspectRatio="none" aria-hidden="true">{Array.from({ length: r.lanes }, (_, l) => <rect x={l * w} y="0" width={w - 1} height="12" class={l === r.bad ? 'hot' : ''} />)}</svg></div>)}
+  </div>
+  <p class="legend"><span><i class="hot"></i>the bad value, which the tests move through every position</span></p>
+</figure>

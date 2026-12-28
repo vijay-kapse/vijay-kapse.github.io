@@ -1,0 +1,61 @@
+---
+title: The LLM explains, it doesn’t choose
+summary: COMPASS suggests college majors. The language model writes the explanation and has no say in the list, and that was a deliberate choice.
+date: 2026-08-18
+---
+import Bars from '../../components/fig/Bars.astro';
+import Flow from '../../components/fig/Flow.astro';
+
+Ask a chatbot what you should study and you’ll get a good answer. Ask again tomorrow and you may get a different one, just as well argued. Neither can tell you which thing you said led to it.
+
+That’s a poor fit for a decision that takes four years. COMPASS is our attempt at something you can question. It was built at Binghamton by Xi Kang, Tejas Vishe, Rick Kabuto, Hafiz Munsub Ali and me, and the paper is accepted at HICSS 2027.
+
+## The order matters
+
+<Flow title="How COMPASS gets to an answer" steps={[['Answers', 'Personality, thinking style, and your own words'], ['Portrait', 'Attributes, each linked to what you said'], ['Occupations', 'Jobs that match the portrait'], ['Majors', 'Programs those jobs point to'], ['Explanation', 'Written by the LLM, last', 'hot']]} />
+
+The language model is at the end. By the time it runs, the list of majors is fixed. It can’t add one, remove one or change the order. Its job is to explain a result it didn’t make.
+
+This gives up something. An LLM probably knows things about careers that our tables don’t. But if it could edit the list, we couldn’t say why a major was there, and the same student could get two different lists.
+
+## Every score has a source
+
+A student answers 25 personality questions and 20 short either-or questions about how they think, then writes a bit about their strengths and interests.
+
+Those become attributes. If you write "Python" and "debugging code", you get evidence for programming, and it keeps a link to those exact words. If your answers point to critical thinking, that links to the question and the choice you made.
+
+The score says how much evidence there is. It doesn’t say how good you are. Those are easy to mix up, and a system like this can do harm if it tells someone they’re bad at something because they didn’t mention it.
+
+## Going through jobs
+
+We don’t match students to majors directly. "Interested in computers" fits a dozen programs, and the names of majors don’t tell you much.
+
+Jobs are described far better. O*NET, a public US database, lists the skills, tasks and tools for each occupation. So we match the student to occupations first, and link occupations to majors at five SUNY campuses. A major moves up when several of the student’s top jobs point to it.
+
+The links are worked out once, ahead of time. When a student uses it, there’s nothing heavy left to compute.
+
+## What we tested
+
+We ran 100 made-up student profiles through the whole system. All 100 finished with a valid result.
+
+Then we checked whether it gives different people different answers. A recommender can look like it works while telling everyone to study business.
+
+<Bars title="Different answers across 100 profiles" rows={[['First-place occupations', 37], ['First-place majors', 25], ['Occupations in the top five', 117], ['Majors in the top five', 64]]} />
+
+And whether similar people get similar answers. We compared the top five majors between pairs of profiles. An overlap of 1 means the same five, and 0 means none in common.
+
+<Bars title="Overlap between two students’ top five majors" digits={2} max={1} rows={[['Similar profiles', 0.41, 'hot'], ['Different profiles', 0.05]]} />
+
+So it reacts to who you are, and it’s fairly steady.
+
+## What that doesn’t show
+
+It doesn’t show that the suggestions are good. Made-up profiles can tell you that the system runs, that it varies and that it’s consistent. They can’t tell you whether a student would be glad they listened.
+
+That needs real students and advisors, and it’s the next step. Until then I’d call this a way to start a conversation with an advisor, not a way to skip one.
+
+## The part worth reusing
+
+The same split works well beyond college majors. Let ordinary code make the decision, from evidence you can point to. Let the language model do the part it’s best at, which is putting it into words.
+
+It costs some flexibility. In return, when someone asks "why did it say that?", there’s an answer.

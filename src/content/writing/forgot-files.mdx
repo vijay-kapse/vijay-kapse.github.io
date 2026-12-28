@@ -1,0 +1,83 @@
+---
+title: Predicting the file you forgot to commit
+summary: Git history already knows which files change together. I turned that into a pre-commit hook and tested it on 16,398 edits.
+date: 2026-10-06
+---
+import Bars from '../../components/fig/Bars.astro';
+import Flow from '../../components/fig/Flow.astro';
+
+You change `logger.go` and commit. An hour later you remember `logger_test.go`.
+
+Most repos have pairs like that. Nobody writes them down, but they’re in the git history. [forgot](https://github.com/vijay-kapse/forgot) reads that history and warns you before the commit. This is what it says in the gin repo:
+
+```
+forgot: 2 files usually change with this edit but are not staged.
+
+  logger_test.go   82%  22 of 84 commits touching logger.go
+  docs/doc.md      43%  8 of 84 commits touching logger.go
+```
+
+The percentages count recent commits more than old ones, so they don’t match the raw counts.
+
+A linter can’t catch this. Every file in the commit is fine by itself. What’s wrong is the file that isn’t there.
+
+## The idea is from 2004
+
+I didn’t invent this. Thomas Zimmermann and others published [a tool called ROSE](https://www.st.cs.uni-saarland.de/papers/icse2004/?lang=en) in 2004 that did the same thing, and later turned it into an Eclipse plugin. What I did was make it a small hook with no dependencies and test it on current repos.
+
+## Does it work?
+
+Commits make this easy to test, because each one is its own answer key. I trained on the oldest 80% of a repo’s commits. For each commit in the newest 20%, I showed the model one file and asked for the rest.
+
+Across seven repos (requests, flask, pytest, django, fastapi, prettier and gin) and 16,398 edits:
+
+<Bars title="How often each method named a file that was in the commit" unit="%" max={100} rows={[['forgot', 70, 'hot'], ['Name the busiest files', 42], ['Match test files by name', 22]]} />
+
+forgot only speaks up on about half of edits, and the 70% covers just those. The rest of the time it has too little history to go on and says nothing.
+
+<Bars title="The same score in each repo" unit="%" max={100} rows={[['requests', 77], ['prettier', 77], ['gin', 77], ['fastapi', 76], ['flask', 68], ['pytest', 61], ['django', 55, 'hot']]} />
+
+Django was the hardest. Its tests are spread over many small files, so no single pair shows up often enough.
+
+Splitting by time matters here. If you shuffle the commits and train on a random 80%, the model gets to see the future, and the score goes up for the wrong reason. In real use it only ever knows the past.
+
+My first version of the name-matching baseline only looked in a folder called `tests`. It scored 0% on pytest, which keeps its tests in `testing`. Fixing that made my own result look less impressive, but it was the right comparison.
+
+## How it decides
+
+<Flow title="From history to a warning" steps={[['Read git log', 'Up to 5,000 commits, following renames'], ['Count pairs', 'How often did these two files change together?'], ['Drop the noise', 'Three rules, below', 'hot'], ['Warn', 'At most five files, each with its evidence']]} />
+
+Building this from scratch takes between half a second and three seconds on the repos I timed, and about 0.2 seconds after that, because it’s cached inside `.git`. It has to be that fast. Nobody keeps a commit hook that makes them wait.
+
+## Keeping it quiet
+
+A hook that nags gets uninstalled, so three rules keep it quiet.
+
+- **Ignore busy files.** A changelog changes with everything, so it tells you nothing. A pair only counts if it happens more often than the file’s normal rate.
+- **Ignore huge commits.** Reformatting 300 files makes all of them look related. Anything over 50 files is skipped.
+- **Forget old habits.** A commit counts half as much after 180 days.
+
+I didn’t pick the cutoffs by feel. I tried a range of them across all seven repos. A stricter setting raised the hit rate by about one point and cost ten points of coverage, so I left it where it was.
+
+It also never blocks you by accident. If there’s no history, a broken cache, or git does something strange, it exits quietly and the commit goes through.
+
+## I thought AI agents would forget more
+
+My first README said that leaving files out is the typical mistake of coding agents. It sounded right, so I tested it on 982 commits by agents and 2,992 by people, in seven repos.
+
+At one point I had a strong result in the opposite direction: agents were flagged 18.5 points less often than people, with a p-value of 0.001. It was wrong. Dependency bots like Renovate were counted as people, and they change the same lockfiles every time, so they’re flagged almost every time. Without them, the gap was 0.7 points and meant nothing. There’s more on that and other mistakes like it in [Eight ways my evals lied to me](/writing/evals-that-lied/).
+
+In the final run, agents and people were flagged at about the same rate. There was a small lean towards agents really leaving more out, but not enough to be sure. I took the claim out of the README.
+
+## What it can’t do
+
+It knows that two files change together, not why. It can’t help in a new repo, or with a file you just created. If a team squashes every pull request into one commit, the pairs get blurry. And seven popular open source projects aren’t a fair sample of what companies have.
+
+## Try it
+
+```
+pip install forgot
+forgot eval
+```
+
+`forgot eval` runs the same test on your own repo. That number matters more than mine.
